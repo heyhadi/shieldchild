@@ -271,8 +271,10 @@ class ShieldMonitorService : Service() {
             }
             is LockState.SingleAppLock -> {
                 ShieldAccessibilityService.recheckBesideHome()
-                if (fgPkg != packageName) onMain {
-                    overlayManager.showAppLock(
+                // The lock screen handles the locked app itself (a parent typing the PIN on it);
+                // an overlay put back over it would hide the PIN pad.
+                if (fgPkg != packageName && !CurfewLockActivity.isShowing) onMain {
+                    if (!CurfewLockActivity.isShowing) overlayManager.showAppLock(
                         packageName = lockState.packageName,
                         appName = lockState.appName,
                         limitMinutes = lockState.limitMinutes,
