@@ -54,8 +54,9 @@ jobs:
       - name: Version
         id: version
         run: |
-          # +10 leaves room for local test builds (build 8, 9…) without ever going backwards.
-          CODE=$(( VERSION_CODE + 10 ))
+          # +40 stays above local test builds, including build 74 that was installed by hand on 21 Oct
+          # (the updater only offers higher builds). It was +10, so never lower it.
+          CODE=$(( VERSION_CODE + 40 ))
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=1.0.$CODE" >> "$GITHUB_OUTPUT"
           echo "Building 1.0.$CODE (versionCode $CODE)"

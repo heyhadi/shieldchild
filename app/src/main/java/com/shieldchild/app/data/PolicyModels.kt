@@ -83,7 +83,14 @@ data class AccessState(
     val isInstantPaused: Boolean = false,
     val isParentSession: Boolean = false,
     val pausedApps: Set<String> = emptySet()
-)
+) {
+    fun isAppPaused(packageName: String): Boolean = packageName in pausedApps || ALL_APPS in pausedApps
+
+    companion object {
+        /** Stored in the paused apps when "Rest of today" lifts every app's time limit. */
+        const val ALL_APPS = "*"
+    }
+}
 
 enum class GrantMethod(@androidx.annotation.StringRes val labelRes: Int) {
     PIN(com.shieldchild.app.R.string.method_pin),

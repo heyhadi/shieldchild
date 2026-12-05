@@ -79,6 +79,8 @@ object AccessGrants {
             }
         } else {
             applyGrant(repo, reason, until)
+            // "Rest of today" on the whole-phone lock means a free day: app time limits go too (blocked apps stay blocked).
+            repo.pauseAppLimitUntil(com.shieldchild.app.data.AccessState.ALL_APPS, midnight)
         }
         // A morning bedtime ends before midnight; without this the daily limit would lock right after it.
         if (reason == LockReason.SCHEDULED_BEDTIME_CURFEW) {

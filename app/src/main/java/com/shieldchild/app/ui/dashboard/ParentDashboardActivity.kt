@@ -247,7 +247,10 @@ fun ReleaseParentDashboardScreen(
     val repo = ShieldApplication.instance.preferencesRepository
     val context = androidx.compose.ui.platform.LocalContext.current
     val usageMonitor = remember { UsageMonitor(context) }
-    var usageSummary by remember { mutableStateOf(usageMonitor.queryDailyUsage()) }
+    // The same usage the locks use (LockDecider), not a separate count that could disagree with them.
+    var usageSummary by remember {
+        mutableStateOf(com.shieldchild.app.engine.LockDecider.usage(repo, System.currentTimeMillis()) { usageMonitor.queryDailyUsage() })
+    }
     var childName by remember { mutableStateOf(repo.getChildName()) }
     var selectedTab by remember { mutableStateOf(ReleaseNavTab.OVERVIEW) }
     var needsRecoveryKey by remember { mutableStateOf(!authManager.hasRecoveryKey()) }
@@ -262,9 +265,13 @@ fun ReleaseParentDashboardScreen(
     var policy by remember { mutableStateOf(repo.getCurfewPolicy()) }
     var appLimitsMap by remember { mutableStateOf(repo.getAppLimits()) }
 
+    // Kept current while the dashboard is open, so "used" and "left" don't freeze.
     LaunchedEffect(selectedTab) {
-        withContext(Dispatchers.IO) {
-            usageSummary = usageMonitor.queryDailyUsage()
+        while (true) {
+            usageSummary = withContext(Dispatchers.IO) {
+                com.shieldchild.app.engine.LockDecider.usage(repo, System.currentTimeMillis()) { usageMonitor.queryDailyUsage() }
+            }
+            kotlinx.coroutines.delay(30_000L)
         }
     }
 
@@ -516,12 +523,12 @@ fun ReleaseOverviewScreen(
 ) {
     val effectiveLimit = policy.effectiveDailyLimitMinutes
     val isUnlimitedToday = policy.isWholeDayAllowed(PolicyEngine().dayName(java.util.Calendar.getInstance()))
-    val limitLeftMinutes = if (effectiveLimit > usedMinutesToday) effectiveLimit - usedMinutesToday else 0L
-    // Lock-screen grants pause the limit instead of raising it; show their time so the ring doesn't read 0.
-    val grantLeftMinutes = ((ShieldApplication.instance.preferencesRepository.getLimitPausedUntil() - System.currentTimeMillis()) / 60_000L).coerceAtLeast(0L)
-    val showingGrant = !isUnlimitedToday && grantLeftMinutes > limitLeftMinutes
-    val remainingMinutes = if (showingGrant) grantLeftMinutes else limitLeftMinutes
-    val progress = if (isUnlimitedToday || showingGrant) 1f else if (effectiveLimit > 0) (remainingMinutes.toFloat() / effectiveLimit.toFloat()).coerceIn(0f, 1f) else 1f
+    // Time until the phone locks for any reason (limit, bedtime, a grant ending), as the child's notification shows it.
+    val phoneLeft = com.shieldchild.app.engine.TimeLeft.phoneMinutes(ShieldApplication.instance.preferencesRepository, usedMinutesToday)
+    val noLockToday = phoneLeft == null
+    val showingGrant = phoneLeft != null && ShieldApplication.instance.preferencesRepository.getLimitPausedUntil() > System.currentTimeMillis()
+    val remainingMinutes = phoneLeft ?: 0L
+    val progress = if (phoneLeft == null) 1f else (phoneLeft.toFloat() / maxOf(effectiveLimit, phoneLeft, 1L).toFloat()).coerceIn(0f, 1f)
 
     val colPrimary = Shield.colors.primary
     val colPrimaryContainer = Shield.colors.primaryContainer
@@ -729,18 +736,18 @@ fun ReleaseOverviewScreen(
                                 modifier = Modifier.padding(horizontal = 14.dp)
                             ) {
                                 Text(
-                                    text = if (isUnlimitedToday) str(R.string.no_limit) else str(R.string.h_m, remainingMinutes / 60, remainingMinutes % 60),
-                                    fontSize = if (isUnlimitedToday) 15.sp else 22.sp,
+                                    text = if (noLockToday) str(R.string.no_limit) else str(R.string.h_m, remainingMinutes / 60, remainingMinutes % 60),
+                                    fontSize = if (noLockToday) 15.sp else 22.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = colInk,
-                                    letterSpacing = if (isUnlimitedToday) 0.sp else (-0.5).sp,
+                                    letterSpacing = if (noLockToday) 0.sp else (-0.5).sp,
                                     textAlign = TextAlign.Center,
-                                    lineHeight = if (isUnlimitedToday) 18.sp else 24.sp,
+                                    lineHeight = if (noLockToday) 18.sp else 24.sp,
                                     maxLines = 2
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = if (isUnlimitedToday) str(R.string.today) else if (showingGrant) str(R.string.extra_time_left) else str(R.string.left_today),
+                                    text = if (noLockToday) str(R.string.today) else if (showingGrant) str(R.string.extra_time_left) else str(R.string.left_today),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colInkMuted,
@@ -768,7 +775,7 @@ fun ReleaseOverviewScreen(
                             Column {
                                 Text(str(R.string.daily_allowance), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = colInkMuted)
                                 Text(
-                                    text = str(R.string.h_m, effectiveLimit / 60, effectiveLimit % 60),
+                                    text = if (isUnlimitedToday) str(R.string.no_limit) else str(R.string.h_m, effectiveLimit / 60, effectiveLimit % 60),
                                     fontSize = 20.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = colInk
@@ -1031,7 +1038,7 @@ fun ReleaseOverviewScreen(
                                             maxLines = 1
                                         )
                                         Text(
-                                            text = if (app.isBlocked) str(R.string.no_access) else str(R.string.m_used_of_m, app.usageTodayMinutes, app.dailyLimitMinutes),
+                                            text = if (app.isBlocked) str(R.string.no_access) else if (app.isEssential) str(R.string.essential_always_allowed) else appUsageText(app),
                                             fontSize = 12.5.sp,
                                             fontWeight = FontWeight.Medium,
                                             color = colInkMuted
@@ -1369,7 +1376,7 @@ fun ReleaseAppLimitsScreen(
                                         } else if (app.isBlocked) {
                                             str(R.string.blocked_completely)
                                         } else {
-                                            str(R.string.m_used_m_limit, app.usageTodayMinutes, app.dailyLimitMinutes)
+                                            appUsageText(app, showLimit = true)
                                         },
                                         fontSize = 12.5.sp,
                                         fontWeight = if (app.isBlocked || app.isEssential) FontWeight.SemiBold else FontWeight.Medium,
@@ -4084,4 +4091,14 @@ private fun grantLogCodeText(code: String): String = when {
     code == com.shieldchild.app.data.GrantLog.SETTINGS_TAMPER -> str(R.string.log_settings_tamper)
     code.startsWith("MINUTES:") -> str(R.string.min_2, code.removePrefix("MINUTES:"))
     else -> code
+}
+
+/** "12 mnt terpakai • sisa 18 mnt" for a limited app, counted the way its lock counts (extra time included). */
+private fun appUsageText(app: AppLimit, showLimit: Boolean = false): String {
+    val left = com.shieldchild.app.engine.TimeLeft.appMinutes(ShieldApplication.instance.preferencesRepository, app, app.usageTodayMinutes)
+    return when {
+        left == null -> str(R.string.m_used_no_limit_today, app.usageTodayMinutes)
+        showLimit -> str(R.string.m_used_m_limit_m_left, app.usageTodayMinutes, app.dailyLimitMinutes, left)
+        else -> str(R.string.m_used_m_left, app.usageTodayMinutes, left)
+    }
 }

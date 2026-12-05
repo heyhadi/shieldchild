@@ -43,10 +43,14 @@ class UsageMonitor(private val context: Context) {
         }
 
         val excluded = excludedPackages()
-        val onScreen = visibleIntervals(list, startOfDay, now) { it in excluded }
+        val repo = (context.applicationContext as? com.shieldchild.app.ShieldApplication)?.preferencesRepository
+        // An app sitting behind its own app lock isn't being used, though Android still shows it as open.
+        val onScreen = withoutLockedTime(
+            visibleIntervals(list, startOfDay, now) { it in excluded },
+            repo?.getLockedIntervals(now).orEmpty()
+        )
         val perAppMillis = perApp(onScreen)
-        val parentMinutes = (context.applicationContext as? com.shieldchild.app.ShieldApplication)
-            ?.preferencesRepository?.getParentUsedMinutesToday() ?: 0L
+        val parentMinutes = repo?.getParentUsedMinutesToday() ?: 0L
         // Device time is time with any app on screen, so a PiP over another app isn't counted twice.
         // The parent's own use during a parent session doesn't count against the child.
         // shortcut: per-app totals still include it; split by app if parents use limited apps a lot.
@@ -146,6 +150,20 @@ class UsageMonitor(private val context: Context) {
             for (pkg in since.keys.toList()) close(pkg, now)
             return result
         }
+
+        /** [intervals] minus the stretches each app spent behind its own app lock ([locked]). */
+        fun withoutLockedTime(intervals: List<Interval>, locked: List<Interval>): List<Interval> =
+            intervals.flatMap { interval ->
+                locked.filter { it.packageName == interval.packageName }.fold(listOf(interval)) { parts, lock ->
+                    parts.flatMap { p ->
+                        if (lock.end <= p.start || lock.start >= p.end) listOf(p)
+                        else listOfNotNull(
+                            p.copy(end = lock.start).takeIf { lock.start > p.start },
+                            p.copy(start = lock.end).takeIf { lock.end < p.end }
+                        )
+                    }
+                }
+            }
 
         /** On-screen milliseconds per package. */
         fun perApp(intervals: List<Interval>): Map<String, Long> =

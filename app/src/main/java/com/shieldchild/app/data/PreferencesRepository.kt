@@ -202,6 +202,13 @@ class PreferencesRepository(
         prefs.edit().putString(KEY_PAUSED_APPS_JSON, jsonObject.toString()).apply()
     }
 
+    /** When [packageName]'s extra time ends; 0 if it has none. */
+    fun getAppPausedUntil(packageName: String): Long {
+        resetDailyCountersIfNewDay()
+        val json = prefs.getString(KEY_PAUSED_APPS_JSON, null) ?: return 0L
+        return try { JSONObject(json).optLong(packageName, 0L) } catch (_: Exception) { 0L }
+    }
+
     fun getPausedApps(now: Long = System.currentTimeMillis()): Set<String> {
         val currentJson = prefs.getString(KEY_PAUSED_APPS_JSON, null) ?: return emptySet()
         val jsonObject = try { JSONObject(currentJson) } catch (_: Exception) { return emptySet() }
@@ -215,6 +222,44 @@ class PreferencesRepository(
             }
         }
         return paused
+    }
+
+    // --- Time an app spent behind its own app lock today; it isn't counted as use ---
+    fun openLockedInterval(packageName: String, at: Long = System.currentTimeMillis()) {
+        resetDailyCountersIfNewDay()
+        prefs.edit().putString(KEY_LOCKED_OPEN_PKG, packageName).putLong(KEY_LOCKED_OPEN_START, at).apply()
+    }
+
+    fun closeLockedInterval(at: Long = System.currentTimeMillis()) {
+        val pkg = prefs.getString(KEY_LOCKED_OPEN_PKG, null) ?: return
+        val start = prefs.getLong(KEY_LOCKED_OPEN_START, at)
+        val array = try { JSONArray(prefs.getString(KEY_LOCKED_INTERVALS_JSON, "[]")) } catch (_: Exception) { JSONArray() }
+        if (at > start) array.put(JSONArray().put(pkg).put(start).put(at))
+        prefs.edit().putString(KEY_LOCKED_INTERVALS_JSON, array.toString())
+            .remove(KEY_LOCKED_OPEN_PKG).remove(KEY_LOCKED_OPEN_START).apply()
+    }
+
+    /** An app lock left open by a process that died: when it closed is unknown, so it isn't excluded. */
+    fun discardOpenLockedInterval() {
+        prefs.edit().remove(KEY_LOCKED_OPEN_PKG).remove(KEY_LOCKED_OPEN_START).apply()
+    }
+
+    /** Today's app-lock stretches, the one still showing running until [now]. */
+    fun getLockedIntervals(now: Long = System.currentTimeMillis()): List<com.shieldchild.app.engine.UsageMonitor.Companion.Interval> {
+        resetDailyCountersIfNewDay()
+        val result = mutableListOf<com.shieldchild.app.engine.UsageMonitor.Companion.Interval>()
+        try {
+            val array = JSONArray(prefs.getString(KEY_LOCKED_INTERVALS_JSON, "[]"))
+            for (i in 0 until array.length()) {
+                val e = array.getJSONArray(i)
+                result.add(com.shieldchild.app.engine.UsageMonitor.Companion.Interval(e.getString(0), e.getLong(1), e.getLong(2)))
+            }
+        } catch (_: Exception) {}
+        prefs.getString(KEY_LOCKED_OPEN_PKG, null)?.let { pkg ->
+            val start = prefs.getLong(KEY_LOCKED_OPEN_START, now)
+            if (now > start) result.add(com.shieldchild.app.engine.UsageMonitor.Companion.Interval(pkg, start, now))
+        }
+        return result
     }
 
     fun getClockAnchor(): Triple<Long, Long, Int> {
@@ -482,6 +527,9 @@ class PreferencesRepository(
                 .putString(KEY_DAILY_LIMIT_EXCEEDED_DAY, "")
                 .putLong(KEY_PARENT_EXCLUDED_MS, 0L)
                 .remove(KEY_PAUSED_APPS_JSON)
+                .remove(KEY_LOCKED_INTERVALS_JSON)
+                .remove(KEY_LOCKED_OPEN_PKG)
+                .remove(KEY_LOCKED_OPEN_START)
                 .apply()
         }
     }
@@ -528,6 +576,9 @@ class PreferencesRepository(
     companion object {
         private const val PREFS_NAME = "shield_child_secure_prefs"
         private const val KEY_PAUSED_APPS_JSON = "key_paused_apps_json"
+        private const val KEY_LOCKED_INTERVALS_JSON = "key_locked_intervals_json"
+        private const val KEY_LOCKED_OPEN_PKG = "key_locked_open_pkg"
+        private const val KEY_LOCKED_OPEN_START = "key_locked_open_start"
         private const val KEY_CLOCK_ANCHOR_WALL = "key_clock_anchor_wall"
         private const val KEY_CLOCK_ANCHOR_UPTIME = "key_clock_anchor_uptime"
         private const val KEY_CLOCK_ANCHOR_BOOT = "key_clock_anchor_boot"

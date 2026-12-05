@@ -124,6 +124,30 @@ class UsageAndClockTest {
     }
 
     @Test
+    fun timeBehindTheAppLockIsNotUse() {
+        // YouTube open 0–60 with its lock over it 20–30 and 50–70; Chrome isn't touched by YouTube's lock.
+        val events = listOf(ev("yt", ACTIVITY_RESUMED, 0), ev("chrome", ACTIVITY_RESUMED, 0))
+        val locked = listOf(
+            UsageMonitor.Companion.Interval("yt", min(20), min(30)),
+            UsageMonitor.Companion.Interval("yt", min(50), min(70))
+        )
+        val intervals = UsageMonitor.withoutLockedTime(UsageMonitor.visibleIntervals(events, midnight, min(60), none), locked)
+        assertEquals(mapOf("yt" to 40 * 60_000L, "chrome" to 60 * 60_000L), UsageMonitor.perApp(intervals))
+    }
+
+    @Test
+    fun appLockStretchesAreStoredAndResetDaily() {
+        val repo = testRepo()
+        val now = System.currentTimeMillis()
+        repo.openLockedInterval("yt", now - 120_000L)
+        assertEquals(listOf(UsageMonitor.Companion.Interval("yt", now - 120_000L, now)), repo.getLockedIntervals(now))
+        repo.closeLockedInterval(now - 60_000L)
+        repo.openLockedInterval("game", now - 30_000L)
+        repo.discardOpenLockedInterval()
+        assertEquals(listOf(UsageMonitor.Companion.Interval("yt", now - 120_000L, now - 60_000L)), repo.getLockedIntervals(now))
+    }
+
+    @Test
     fun clockJumpIsTamperingOnlyWithManualTime() {
         val wall = 1_700_000_000_000L
         val up = 5_000_000L
