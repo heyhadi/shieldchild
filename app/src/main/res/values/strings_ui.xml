@@ -30,7 +30,6 @@
     <string name="no_app_limits_set_yet">No app limits set yet</string>
     <string name="tap_to_choose_games_social">Tap to choose games, social apps &amp; browsers to protect.</string>
     <string name="no_access">No access</string>
-    <string name="m_used_of_m">%1$sm used of %2$sm</string>
     <string name="blocked">Blocked</string>
     <string name="m_limit">%1$sm limit</string>
     <string name="manage_all_app_limits">Manage all app limits (%1$s)</string>
@@ -40,7 +39,6 @@
     <string name="add_specific_games_social_media">Add specific games, social media, or video apps installed on your kid\'s phone to set daily limits or block access.</string>
     <string name="add_first_app">Add First App</string>
     <string name="blocked_completely">Blocked completely</string>
-    <string name="m_used_m_limit">%1$sm used • %2$sm limit</string>
     <string name="remove_limit">Remove limit</string>
     <string name="add_application_limit">Add Application Limit</string>
     <string name="choose_an_installed_app_on">Choose an installed app on this phone</string>
@@ -324,9 +322,6 @@
     <string name="parent_mode">Parent mode</string>
     <string name="tap_to_lock_the_phone">Tap to lock the phone again before handing it back.</string>
     <string name="lock_again">Lock again</string>
-    <string name="t_1_minute_left">1 minute left</string>
-    <string name="t_5_minutes_left">5 minutes left</string>
-    <string name="the_phone_locks_again_when">The phone locks again when the extra time ends.</string>
     <string name="curfew_lockdown_active">Curfew Lockdown Active</string>
     <string name="instant_lock_activated_by_parent">Instant lock activated by parent</string>
     <string name="bedtime_curfew_is_in_effect">Bedtime curfew is in effect</string>
@@ -420,4 +415,17 @@
     <string name="essential_badge">Essential</string>
     <string name="one_minute_less">One minute less</string>
     <string name="one_minute_more">One minute more</string>
+    <string name="m_short">%1$sm</string>
+    <string name="used_today">Used today: %1$s</string>
+    <string name="time_left">%1$s left</string>
+    <string name="no_limit_until_midnight">No limit until midnight</string>
+    <string name="phone_is_locked">The phone is locked</string>
+    <string name="app_time_left">%1$s: %2$s left</string>
+    <string name="min_left">%1$s min left</string>
+    <string name="app_min_left">%1$s: %2$s min left</string>
+    <string name="phone_locks_when_time_is_up">The phone locks when the time is up.</string>
+    <string name="app_pauses_when_time_is_up">The app pauses when its time is up.</string>
+    <string name="m_used_m_left">%1$sm used • %2$sm left</string>
+    <string name="m_used_no_limit_today">%1$sm used • no limit today</string>
+    <string name="m_used_m_limit_m_left">%1$sm used • %2$sm limit • %3$sm left</string>
 </resources>

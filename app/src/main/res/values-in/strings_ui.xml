@@ -29,7 +29,6 @@
     <string name="no_app_limits_set_yet">Belum ada batas aplikasi</string>
     <string name="tap_to_choose_games_social">Ketuk untuk pilih game, media sosial &amp; browser yang mau dibatasi.</string>
     <string name="no_access">Tidak bisa dibuka</string>
-    <string name="m_used_of_m">%1$s mnt dari %2$s mnt</string>
     <string name="blocked">Diblokir</string>
     <string name="m_limit">Batas %1$s mnt</string>
     <string name="manage_all_app_limits">Atur semua batas aplikasi (%1$s)</string>
@@ -39,7 +38,6 @@
     <string name="add_specific_games_social_media">Tambahkan game, media sosial, atau aplikasi video di HP anak untuk diberi batas harian atau diblokir.</string>
     <string name="add_first_app">Tambah aplikasi pertama</string>
     <string name="blocked_completely">Diblokir sepenuhnya</string>
-    <string name="m_used_m_limit">Terpakai %1$s mnt • batas %2$s mnt</string>
     <string name="remove_limit">Hapus batas</string>
     <string name="add_application_limit">Tambah batas aplikasi</string>
     <string name="choose_an_installed_app_on">Pilih aplikasi yang terpasang di HP ini</string>
@@ -320,9 +318,6 @@
     <string name="parent_mode">Mode orang tua</string>
     <string name="tap_to_lock_the_phone">Ketuk untuk mengunci HP lagi sebelum diberikan ke anak.</string>
     <string name="lock_again">Kunci lagi</string>
-    <string name="t_1_minute_left">Sisa 1 menit</string>
-    <string name="t_5_minutes_left">Sisa 5 menit</string>
-    <string name="the_phone_locks_again_when">HP akan terkunci lagi saat waktu tambahan habis.</string>
     <string name="curfew_lockdown_active">HP terkunci</string>
     <string name="instant_lock_activated_by_parent">Dikunci langsung oleh orang tua</string>
     <string name="bedtime_curfew_is_in_effect">Sudah masuk jam tidur</string>
@@ -415,4 +410,17 @@
     <string name="essential_badge">Penting</string>
     <string name="one_minute_less">Kurangi satu menit</string>
     <string name="one_minute_more">Tambah satu menit</string>
+    <string name="m_short">%1$sm</string>
+    <string name="used_today">Terpakai hari ini: %1$s</string>
+    <string name="time_left">Sisa %1$s</string>
+    <string name="no_limit_until_midnight">Tanpa batas sampai tengah malam</string>
+    <string name="phone_is_locked">HP sedang terkunci</string>
+    <string name="app_time_left">%1$s: sisa %2$s</string>
+    <string name="min_left">Sisa %1$s menit</string>
+    <string name="app_min_left">%1$s: sisa %2$s menit</string>
+    <string name="phone_locks_when_time_is_up">HP akan terkunci saat waktunya habis.</string>
+    <string name="app_pauses_when_time_is_up">Aplikasi ini dijeda saat waktunya habis.</string>
+    <string name="m_used_m_left">%1$s mnt terpakai • sisa %2$s mnt</string>
+    <string name="m_used_no_limit_today">%1$s mnt terpakai • tanpa batas hari ini</string>
+    <string name="m_used_m_limit_m_left">Terpakai %1$s mnt • batas %2$s mnt • sisa %3$s mnt</string>
 </resources>

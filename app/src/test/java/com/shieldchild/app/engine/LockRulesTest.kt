@@ -192,6 +192,14 @@ class LockRulesTest {
     }
 
     @Test
+    fun restOfTodayOnThePhoneLockLiftsEveryAppLimitUntilMidnightButNotBlockedApps() {
+        AccessGrants.grantRestOfToday(context, repo, LockReason.TOTAL_SCREEN_TIME_EXCEEDED, GrantMethod.PIN, noon)
+        assertEquals(LockState.Unlocked, lock(at(14, 20), totalUsed = 500, fg = game, appUsed = 300))
+        assertTrue(lock(at(14, 20), fg = video) is LockState.SingleAppLock)
+        assertTrue(lock(at(15, 12), fg = game, appUsed = 300) is LockState.SingleAppLock)
+    }
+
+    @Test
     fun restOfTodayAtBedtimeLastsUntilBedtimeEnds() {
         AccessGrants.grantRestOfToday(context, repo, LockReason.SCHEDULED_BEDTIME_CURFEW, GrantMethod.PIN, bedtime)
         assertEquals(LockState.Unlocked, lock(at(15, 6, 59)))

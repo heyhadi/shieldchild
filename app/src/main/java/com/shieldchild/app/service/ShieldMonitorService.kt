@@ -242,13 +242,13 @@ class ShieldMonitorService : Service() {
             preferencesRepository.endParentSession()
         }
         updateParentSessionNotification()
-        warnBeforeGrantEnds()
 
         val fgPkg = currentForegroundPackage ?: usageMonitor.getForegroundPackageName()
         val now = System.currentTimeMillis()
         // Measured live here and shared, so every other part of the app decides with the same usage.
         val usage = LockDecider.refreshUsage(preferencesRepository, now) { usageMonitor.queryDailyUsage() }
         val lockState = LockDecider.decide(LockDecider.snapshot(preferencesRepository, usage, fgPkg, now))
+        updateTimeLeft(usage, fgPkg, now)
 
         // Parent grants read this to know whether the daily limit is what they're lifting.
         val isLimitLock = lockState is LockState.CurfewLock && lockState.reason == LockReason.TOTAL_SCREEN_TIME_EXCEEDED
@@ -289,7 +289,10 @@ class ShieldMonitorService : Service() {
         }
     }
 
-    private fun buildForegroundNotification(): Notification {
+    private fun buildForegroundNotification(
+        title: String = str(R.string.shieldchild_protection_active),
+        text: String = str(R.string.screen_time_and_boundary_limits)
+    ): Notification {
         val notificationIntent = packageManager.getLaunchIntentForPackage(packageName)
         val pendingIntent = PendingIntent.getActivity(
             this,
@@ -299,11 +302,13 @@ class ShieldMonitorService : Service() {
         )
 
         return NotificationCompat.Builder(this, ShieldApplication.CHANNEL_MONITOR)
-            .setContentTitle(str(R.string.shieldchild_protection_active))
-            .setContentText(str(R.string.screen_time_and_boundary_limits))
+            .setContentTitle(title)
+            .setContentText(text)
             .setSmallIcon(R.drawable.ic_shield)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
     }
@@ -338,28 +343,64 @@ class ShieldMonitorService : Service() {
         }
     }
 
-    private var warnedGrantEnd = 0L
-    private var warnedAtMinutes = Int.MAX_VALUE
+    private var shownStatus: Pair<String, String>? = null
+    private val warnedAt = mutableMapOf<String, Long>()
 
-    /** One notification at 5 min and one at 1 min before a parent's time grant ends. */
-    private fun warnBeforeGrantEnds() {
-        val now = System.currentTimeMillis()
-        val grantEnd = maxOf(preferencesRepository.getBedtimePausedUntil(), preferencesRepository.getLimitPausedUntil())
-        if (grantEnd <= now) return
-        if (grantEnd != warnedGrantEnd) {
-            warnedGrantEnd = grantEnd
-            warnedAtMinutes = Int.MAX_VALUE
+    private fun duration(minutes: Long): String =
+        if (minutes >= 60) str(R.string.h_m, minutes / 60, minutes % 60) else str(R.string.m_short, minutes)
+
+    /**
+     * The always-on notification shows today's use and what's left (of the phone, and of the app in
+     * front if it has a limit), and a heads-up comes 5 and 1 minutes before either locks.
+     */
+    private fun updateTimeLeft(usage: com.shieldchild.app.engine.DailyUsageSummary, fgPkg: String?, now: Long) {
+        val repo = preferencesRepository
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = now }
+        val phoneLeft = com.shieldchild.app.engine.TimeLeft.phoneMinutes(repo, usage.totalDeviceUsageMinutes, cal)
+        val app = fgPkg?.let { repo.getAppLimits()[it] }
+        val appLeft = app?.let { com.shieldchild.app.engine.TimeLeft.appMinutes(repo, it, usage.perAppUsageMinutes[it.packageName] ?: 0L, now) }
+            ?.let { if (phoneLeft != null) minOf(it, phoneLeft) else it }
+
+        val title = str(R.string.used_today, duration(usage.totalDeviceUsageMinutes))
+        val phoneText = when (phoneLeft) {
+            null -> str(R.string.no_limit_until_midnight)
+            0L -> str(R.string.phone_is_locked)
+            else -> str(R.string.time_left, duration(phoneLeft))
         }
-        val minutesLeft = ((grantEnd - now + 59_999L) / 60_000L).toInt()
-        val threshold = listOf(1, 5).firstOrNull { minutesLeft <= it && it < warnedAtMinutes } ?: return
-        warnedAtMinutes = threshold
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(
-            NOTIFICATION_GRANT_WARNING_ID,
+        val text = if (app != null && appLeft != null && phoneLeft != 0L) {
+            phoneText + " • " + str(R.string.app_time_left, app.appName, duration(appLeft))
+        } else phoneText
+        if (shownStatus != title to text) {
+            shownStatus = title to text
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                .notify(NOTIFICATION_ID, buildForegroundNotification(title, text))
+        }
+
+        if (repo.isParentSessionActive()) return // the child's warnings would only nag the parent
+        warnBeforeLock("phone", NOTIFICATION_GRANT_WARNING_ID, phoneLeft,
+            { m -> str(R.string.min_left, m) }, str(R.string.phone_locks_when_time_is_up))
+        // The phone's own warning already covers an app that would stop with it.
+        if (app != null && appLeft != phoneLeft) {
+            warnBeforeLock(app.packageName, NOTIFICATION_APP_WARNING_ID, appLeft,
+                { m -> str(R.string.app_min_left, app.appName, m) }, str(R.string.app_pauses_when_time_is_up))
+        }
+    }
+
+    /** One notification at 5 and one at 1 minute left; again after time was added. */
+    private fun warnBeforeLock(key: String, id: Int, minutesLeft: Long?, title: (Long) -> String, text: String) {
+        if (minutesLeft == null || minutesLeft > 5 || minutesLeft == 0L) {
+            warnedAt.remove(key)
+            return
+        }
+        val threshold = if (minutesLeft <= 1) 1L else 5L
+        if ((warnedAt[key] ?: Long.MAX_VALUE) <= threshold) return
+        warnedAt[key] = threshold
+        (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(
+            id,
             NotificationCompat.Builder(this, ShieldApplication.CHANNEL_ALERTS)
                 .setSmallIcon(R.drawable.ic_shield)
-                .setContentTitle(if (threshold == 1) str(R.string.t_1_minute_left) else str(R.string.t_5_minutes_left))
-                .setContentText(str(R.string.the_phone_locks_again_when))
+                .setContentTitle(title(minutesLeft))
+                .setContentText(text)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
                 .build()
@@ -393,6 +434,7 @@ class ShieldMonitorService : Service() {
         const val ACTION_END_PARENT_SESSION = "com.shieldchild.action.END_PARENT_SESSION"
         const val NOTIFICATION_PARENT_SESSION_ID = 1002
         const val NOTIFICATION_GRANT_WARNING_ID = 1003
+        const val NOTIFICATION_APP_WARNING_ID = 1004
         const val EXTRA_PACKAGE_NAME = "extra_package_name"
 
         fun start(context: Context) {

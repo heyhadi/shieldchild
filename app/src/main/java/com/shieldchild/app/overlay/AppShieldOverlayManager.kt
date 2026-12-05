@@ -20,6 +20,11 @@ class AppShieldOverlayManager(private val context: Context) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var overlayView: View? = null
     private var currentLockedPackage: String? = null
+    private val repo get() = com.shieldchild.app.ShieldApplication.instance.preferencesRepository
+
+    init {
+        repo.discardOpenLockedInterval()
+    }
 
     fun isShowing(packageName: String): Boolean {
         return overlayView != null && currentLockedPackage == packageName
@@ -64,11 +69,13 @@ class AppShieldOverlayManager(private val context: Context) {
             overlayView = view
             currentLockedPackage = packageName
             isShowing = true
+            repo.openLockedInterval(packageName)
             holdAudioFocus()
         } catch (_: Exception) {}
     }
 
     fun dismiss() {
+        if (overlayView != null) repo.closeLockedInterval()
         overlayView?.let {
             try {
                 windowManager.removeView(it)

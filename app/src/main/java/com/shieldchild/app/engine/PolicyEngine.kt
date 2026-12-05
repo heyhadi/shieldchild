@@ -42,7 +42,7 @@ class PolicyEngine {
         val limit = foregroundPackage?.let { appLimits[it] }
         if (foregroundPackage != null && limit != null) {
             val usedMinutes = usageSummary.perAppUsageMinutes[foregroundPackage] ?: 0L
-            val isUsedUp = !access.isParentSession && foregroundPackage !in access.pausedApps &&
+            val isUsedUp = !access.isParentSession && !access.isAppPaused(foregroundPackage) &&
                 limit.dailyLimitMinutes in 1..usedMinutes
 
             if (!limit.isEssential && (limit.isBlocked || isUsedUp)) {
