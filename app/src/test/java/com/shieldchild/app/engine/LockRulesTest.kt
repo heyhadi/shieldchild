@@ -215,10 +215,13 @@ class LockRulesTest {
     }
 
     @Test
-    fun restOfTodayForAnAppLastsUntilMidnight() {
-        AccessGrants.grantRestOfToday(context, repo, LockReason.TOTAL_SCREEN_TIME_EXCEEDED, GrantMethod.PIN, noon, lockedPackage = game)
-        assertEquals(LockState.Unlocked, lock(at(14, 20), fg = game, appUsed = 300))
+    fun restOfTodayFromAnAppLockIsTheSameFreeDay() {
+        // Given on one app's lock (the reason it opens with), it frees every app and the daily limit too.
+        AccessGrants.grantRestOfToday(context, repo, LockReason.TOTAL_SCREEN_TIME_EXCEEDED, GrantMethod.PIN, noon)
+        assertEquals(LockState.Unlocked, lock(at(14, 20), totalUsed = 500, fg = game, appUsed = 300))
+        assertTrue(repo.getAccessState(at(14, 20).timeInMillis).isAppPaused("com.other"))
         assertTrue(lock(at(14, 20), fg = video) is LockState.SingleAppLock)
+        assertEquals(LockReason.SCHEDULED_BEDTIME_CURFEW, reason(lock(at(14, 21, 30))))
     }
 
     // --- Turn off instant lock, dashboard ---

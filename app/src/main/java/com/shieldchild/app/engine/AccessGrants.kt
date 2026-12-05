@@ -57,31 +57,22 @@ object AccessGrants {
         recheck(context)
     }
 
-    /** Daily limit off until midnight; during bedtime, bedtime off until it would end. */
+    /** Daily limit and app time limits off until midnight; during bedtime, bedtime off until it would end. */
     fun grantRestOfToday(
         context: Context,
         repo: PreferencesRepository,
         reason: LockReason,
         method: GrantMethod,
-        cal: Calendar = Calendar.getInstance(),
-        lockedPackage: String? = null
+        cal: Calendar = Calendar.getInstance()
     ) {
         val midnight = (cal.clone() as Calendar).apply {
             add(Calendar.DAY_OF_YEAR, 1)
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }.timeInMillis
         val until = if (reason == LockReason.SCHEDULED_BEDTIME_CURFEW) nextCurfewEnd(repo, cal) else midnight
-        if (lockedPackage != null) {
-            val deviceExceeded = repo.isDailyLimitExceededToday()
-            repo.pauseAppLimitUntil(lockedPackage, until)
-            if (deviceExceeded || reason == LockReason.SCHEDULED_BEDTIME_CURFEW || reason == LockReason.PARENT_INSTANT_FREEZE || repo.getCurfewPolicy().isInstantLocked) {
-                applyGrant(repo, reason, until)
-            }
-        } else {
-            applyGrant(repo, reason, until)
-            // "Rest of today" on the whole-phone lock means a free day: app time limits go too (blocked apps stay blocked).
-            repo.pauseAppLimitUntil(com.shieldchild.app.data.AccessState.ALL_APPS, midnight)
-        }
+        applyGrant(repo, reason, until)
+        // A free day, from any lock screen: every app's time limit goes too (blocked apps stay blocked).
+        repo.pauseAppLimitUntil(com.shieldchild.app.data.AccessState.ALL_APPS, midnight)
         // A morning bedtime ends before midnight; without this the daily limit would lock right after it.
         if (reason == LockReason.SCHEDULED_BEDTIME_CURFEW) {
             repo.pauseLimitUntil(maxOf(midnight, repo.getLimitPausedUntil()))

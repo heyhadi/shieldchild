@@ -31,7 +31,7 @@ The app applies them in one place, `engine/LockDecider`: every part that locks a
 |---|---|---|---|---|---|---|
 | **Use the phone myself** | ✅ | ✅ | ✅ | ❌ | ✅ | Until screen off, 5 min idle or 10 min total. Not counted against the child. |
 | **15 / 30 / 60 min, or a code** | ✅, returns after | ✅ if it's the lock showing | ✅ (pause only, limit unchanged) | ❌ | ✅ that app only | Those minutes |
-| **Rest of today** | ✅ until midnight | ✅ until bedtime ends | ✅ until midnight | ❌ | ✅ until midnight: every app when given on the whole-phone lock, that app only on an app lock | As listed |
+| **Rest of today** | ✅ until midnight | ✅ until bedtime ends | ✅ until midnight | ❌ | ✅ until midnight, every app, from any lock screen | As listed |
 | **Turn off instant lock** | ✅ | ❌ | ❌ (15 min if already reached) | ❌ | ❌ | Until turned on again |
 | **Dashboard + bonus** | ❌ | ❌ | ✅ raises today's limit | ❌ | ❌ | Until midnight |
 | **Unblock in dashboard** | ❌ | ❌ | ❌ | ✅ | ❌ | Until blocked again |
