@@ -209,7 +209,7 @@ class CurfewLockActivity : FragmentActivity() {
                 AccessGrants.grantMinutes(this, repo, choice.minutes, reason, method, lockedPackage = lockedPackage)
                 Toast.makeText(this, str(R.string.min_given, choice.minutes), Toast.LENGTH_SHORT).show()
             }
-            ParentChoice.RestOfToday -> AccessGrants.grantRestOfToday(this, repo, reason, method, lockedPackage = lockedPackage)
+            ParentChoice.RestOfToday -> AccessGrants.grantRestOfToday(this, repo, reason, method)
             ParentChoice.InstantLockOff -> AccessGrants.turnOffInstantLock(this, repo, method)
         }
         authMethod = null
