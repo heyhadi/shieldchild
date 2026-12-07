@@ -151,7 +151,7 @@ class ShieldMonitorService : Service() {
                     }
                 }
                 if (tampered && !parentIsHere && preferencesRepository.isSetupCompleted()) {
-                    preferencesRepository.setInstantLock(true)
+                    preferencesRepository.setInstantLock(true, byGuard = true)
                     preferencesRepository.addGrantLog(com.shieldchild.app.data.GrantMethod.SYSTEM, com.shieldchild.app.data.GrantLog.CLOCK_CHANGED)
                     preferencesRepository.saveClockAnchor(nowWallMs, nowUptimeMs, currentBoot)
                 } else if (parentIsHere || (autoTime && autoZone) || currentBoot != anchorBoot || anchorWallMs == 0L) {
@@ -228,7 +228,7 @@ class ShieldMonitorService : Service() {
                     anchorWallMs, anchorUptimeMs, nowWallMs, nowUptimeMs, autoTime
                 )
             ) {
-                preferencesRepository.setInstantLock(true)
+                preferencesRepository.setInstantLock(true, byGuard = true)
                 preferencesRepository.addGrantLog(
                     com.shieldchild.app.data.GrantMethod.SYSTEM,
                     com.shieldchild.app.data.GrantLog.CLOCK_CHANGED

@@ -125,6 +125,28 @@ class LockRulesTest {
     // --- Minutes or a code ---
 
     @Test
+    fun aGuardLockEndsWithTheParentsUnlockWhateverTheyChoose() {
+        // As on the phone on 7 Dec: a game ad opened the Play Store, the Settings guard locked the
+        // phone, the parent gave an hour, and the lock came back when the hour (or parent access) ended.
+        repo.setInstantLock(true, byGuard = true)
+        grant(noon, 60, LockReason.PARENT_INSTANT_FREEZE)
+        assertEquals(LockState.Unlocked, lock(noon.plusMinutes(61)))
+
+        repo.setInstantLock(true, byGuard = true)
+        AccessGrants.startParentSession(context, repo, GrantMethod.PIN)
+        repo.endParentSession()
+        assertEquals(LockState.Unlocked, lock(noon.plusMinutes(90)))
+    }
+
+    @Test
+    fun aGuardFiringDuringTheParentsInstantLockKeepsItTheParents() {
+        repo.setInstantLock(true)
+        repo.setInstantLock(true, byGuard = true)
+        grant(noon, 15, LockReason.PARENT_INSTANT_FREEZE)
+        assertEquals(LockReason.PARENT_INSTANT_FREEZE, reason(lock(noon.plusMinutes(15))))
+    }
+
+    @Test
     fun minutesDuringInstantLockPauseItAndItReturns() {
         repo.setInstantLock(true)
         grant(noon, 15, LockReason.PARENT_INSTANT_FREEZE)

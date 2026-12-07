@@ -98,7 +98,9 @@ class ShieldAccessibilityService : AccessibilityService() {
 
                 // A. Always Guard ShieldChild Direct Tampering (Even in Parent Session unless allowParentUninstall is active)
                 if (isSettings || isInstallerOrStore) {
-                    val root = rootInActiveWindow ?: event.source
+                    // The active window can still be the previous one (Home, with ShieldChild's icon),
+                    // which locked the phone when a game ad opened the Play Store.
+                    val root = rootInActiveWindow?.takeIf { it.packageName == pkgName } ?: event.source
                     if (root != null) {
                         val matchesShield = root.findAccessibilityNodeInfosByText("ShieldChild")
                         val matchesPkg = root.findAccessibilityNodeInfosByText("com.shieldchild.app")
@@ -319,7 +321,7 @@ class ShieldAccessibilityService : AccessibilityService() {
         if (!repo.getCurfewPolicy().isInstantLocked) {
             repo.addGrantLog(com.shieldchild.app.data.GrantMethod.SYSTEM, com.shieldchild.app.data.GrantLog.SETTINGS_TAMPER)
         }
-        repo.setInstantLock(true)
+        repo.setInstantLock(true, byGuard = true)
         performGlobalAction(GLOBAL_ACTION_HOME)
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
             CurfewLockLauncher.launch(this, LockReason.PARENT_INSTANT_FREEZE)
