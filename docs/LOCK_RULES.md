@@ -38,4 +38,5 @@ The app applies them in one place, `engine/LockDecider`: every part that locks a
 
 - Minutes lift only what blocks the phone now: minutes given for the daily limit don't lift a bedtime that starts during them.
 - Turning instant lock on (or a tamper lock) ends a parent session and cancels any time left from an earlier grant.
+- A tamper lock (clock change, settings) ends with the parent's next unlock, whatever they choose: after the minutes or parent access the phone follows the normal rules. An instant lock the parent turned on comes back until they turn it off.
 - At midnight the bonus, app pauses and the parent's excluded time reset. A whole-phone grant still runs to its end, even past midnight.

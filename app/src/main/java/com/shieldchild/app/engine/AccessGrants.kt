@@ -17,6 +17,7 @@ object AccessGrants {
 
     /** Parent uses the phone; the child's allowance is untouched. */
     fun startParentSession(context: Context, repo: PreferencesRepository, method: GrantMethod) {
+        endGuardLock(repo)
         repo.startParentSession()
         repo.addGrantLog(method, GrantLog.PARENT_ACCESS)
         recheck(context)
@@ -41,6 +42,7 @@ object AccessGrants {
         now: Long = System.currentTimeMillis(),
         lockedPackage: String? = null
     ) {
+        endGuardLock(repo)
         val until = now + minutes * 60_000L
         if (lockedPackage != null) {
             val deviceExceeded = repo.isDailyLimitExceededToday()
@@ -69,6 +71,7 @@ object AccessGrants {
             add(Calendar.DAY_OF_YEAR, 1)
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }.timeInMillis
+        endGuardLock(repo)
         val until = if (reason == LockReason.SCHEDULED_BEDTIME_CURFEW) nextCurfewEnd(repo, cal) else midnight
         applyGrant(repo, reason, until)
         // A free day, from any lock screen: every app's time limit goes too (blocked apps stay blocked).
@@ -104,6 +107,11 @@ object AccessGrants {
         }
         repo.addGrantLog(method, GrantLog.INSTANT_OFF)
         recheck(context)
+    }
+
+    /** The parent came and unlocked: a Settings/clock guard lock has done its job. */
+    private fun endGuardLock(repo: PreferencesRepository) {
+        if (repo.isInstantLockByGuard()) repo.setInstantLock(false)
     }
 
     private fun applyGrant(repo: PreferencesRepository, reason: LockReason, until: Long) {
