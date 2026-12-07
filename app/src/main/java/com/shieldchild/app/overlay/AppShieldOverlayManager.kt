@@ -24,6 +24,7 @@ class AppShieldOverlayManager(private val context: Context) {
 
     init {
         repo.discardOpenLockedInterval()
+        current = java.lang.ref.WeakReference(this)
     }
 
     fun isShowing(packageName: String): Boolean {
@@ -112,6 +113,15 @@ class AppShieldOverlayManager(private val context: Context) {
     }
 
     companion object {
+        @Volatile
+        private var current: java.lang.ref.WeakReference<AppShieldOverlayManager>? = null
+
+        /** Removes the app-lock overlay if one is up, from any thread. */
+        fun dismissShowing() {
+            val manager = current?.get() ?: return
+            android.os.Handler(android.os.Looper.getMainLooper()).post { manager.dismiss() }
+        }
+
         /** Read by the accessibility service: this overlay's own window events aren't an app switch. */
         @Volatile
         var isShowing = false

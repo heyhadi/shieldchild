@@ -299,6 +299,8 @@ class CurfewLockActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // An app-lock overlay shown again while this screen was opening would sit over the PIN pad.
+        com.shieldchild.app.overlay.AppShieldOverlayManager.dismissShowing()
         com.shieldchild.app.ui.dashboard.ParentDashboardActivity.isParentAuthenticatedState.value = false
         com.shieldchild.app.service.ShieldAccessibilityService.revokeParentUninstall()
     }
